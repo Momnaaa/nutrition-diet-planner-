@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Nutrition Diet Planner</title>
+
+    <style>
+        body {
+            font-family: Arial;
+            background: #f2f6ff;
+            text-align: center;
+            margin: 0;
+            padding: 20px;
+        }
+
+        h1 {
+            color: #2c3e50;
+        }
+
+        input {
+            padding: 10px;
+            margin: 5px;
+            width: 180px;
+            border-radius: 5px;
+            border: 1px solid #ccc;
+        }
+
+        button {
+            padding: 10px 15px;
+            background: #3498db;
+            color: white;
+            border: none;
+            cursor: pointer;
+            border-radius: 5px;
+            margin: 5px;
+        }
+
+        button:hover {
+            background: #2980b9;
+        }
+
+        .card {
+            background: white;
+            padding: 15px;
+            margin: 15px auto;
+            width: 60%;
+            border-radius: 10px;
+            box-shadow: 0px 0px 10px #ccc;
+        }
+
+        canvas {
+            margin-top: 20px;
+        }
+    </style>
+</head>
+
+<body>
+
+<h1>🥗 Nutrition Diet Planner</h1>
+
+<!-- BMI -->
+<div class="card">
+<h2>BMI Calculator</h2>
+
+<input id="weight" placeholder="Weight (kg)">
+<input id="height" placeholder="Height (m)">
+<br>
+<button onclick="calculateBMI()">Calculate BMI</button>
+
+<p id="bmiResult"></p>
+</div>
+
+<!-- DIET -->
+<div class="card">
+<h2>Diet Plan Generator</h2>
+
+<input id="bmi" placeholder="Enter BMI">
+<br>
+<button onclick="getDiet()">Get Diet Plan</button>
+
+<p id="dietResult"></p>
+</div>
+
+<!-- HISTORY -->
+<div class="card">
+<h2>BMI History</h2>
+<button onclick="getHistory()">Load History</button>
+<pre id="history"></pre>
+</div>
+
+<!-- CHART -->
+<div class="card">
+<h2>BMI Chart</h2>
+<button onclick="showChart()">Show Chart</button>
+<canvas id="chart"></canvas>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<script>
+
+let myChart = null;
+
+// ---------------- BMI ----------------
+async function calculateBMI() {
+    let weight = document.getElementById("weight").value;
+    let height = document.getElementById("height").value;
+
+    let response = await fetch("http://127.0.0.1:8000/bmi", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({
+            weight: parseFloat(weight),
+            height: parseFloat(height)
+        })
+    });
+
+    let data = await response.json();
+
+    document.getElementById("bmiResult").innerHTML =
+        "BMI: " + data.bmi + " | Status: " + data.status;
+}
+
+// ---------------- DIET ----------------
+async function getDiet() {
+    let bmi = document.getElementById("bmi").value;
+
+    let response = await fetch("http://127.0.0.1:8000/diet-plan", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({bmi: parseFloat(bmi)})
+    });
+
+    let data = await response.json();
+
+    document.getElementById("dietResult").innerHTML =
+        "<b>" + data.category + "</b><br>" +
+        data.diet_plan.join("<br>");
+}
+
+// ---------------- HISTORY ----------------
+async function getHistory() {
+    let res = await fetch("http://127.0.0.1:8000/history");
+    let data = await res.json();
+
+    if (data.length === 0) {
+        document.getElementById("history").innerText = "No history yet.";
+        return;
+    }
+
+    document.getElementById("history").innerText =
+        JSON.stringify(data, null, 2);
+}
+
+// ---------------- CHART FIXED ----------------
+async function showChart() {
+
+    let res = await fetch("http://127.0.0.1:8000/history");
+    let data = await res.json();
+
+    if (data.length === 0) {
+        alert("No history available. Pehle BMI calculate karo.");
+        return;
+    }
+
+    let labels = data.map(x => "W:" + x.weight);
+    let values = data.map(x => x.bmi);
+
+    let ctx = document.getElementById("chart").getContext("2d");
+
+    // destroy old chart (IMPORTANT FIX)
+    if (myChart !== null) {
+        myChart.destroy();
+    }
+
+    myChart = new Chart(ctx, {
+        type: "line",
+        data: {
+            labels: labels,
+            datasets: [{
+                label: "BMI Trend",
+                data: values,
+                borderColor: "blue",
+                backgroundColor: "lightblue",
+                fill: true,
+                tension: 0.3
+            }]
+        },
+        options: {
+            responsive: true,
+            scales: {
+                y: {
+                    beginAtZero: true
+                }
+            }
+        }
+    });
+}
+
+</script>
+
+</body>
+</html>
